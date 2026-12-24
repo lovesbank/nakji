@@ -10,6 +10,8 @@ body{display:flex;flex-direction:column;background:#fff;color:#14202b;font:17px/
 #top{padding:10px 16px;background:#14304a;color:#fff}
 #zone{font-size:clamp(25px,7vw,38px);font-weight:800;line-height:1.15;margin:0}
 #info{margin:4px 0 0;font-size:16px;font-variant-numeric:tabular-nums}
+#pos{margin:4px 0 0;font-size:clamp(19px,5.4vw,26px);font-weight:800;line-height:1.25;color:#ffe27a;font-variant-numeric:tabular-nums}
+#pos:empty{display:none}
 #map{flex:1;position:relative;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #zoom{position:absolute;right:12px;top:12px;display:grid;gap:8px}
@@ -29,7 +31,7 @@ button.on{background:#c22f2f;border-color:#c22f2f;color:#fff}
 #msg{color:#b01e1e!important;font-weight:700;font-size:15px!important}
 #msg:empty{display:none}
 </style></head><body>
-<header id="top"><h1 id="zone" aria-live="polite">위치를 넣어 주세요</h1><p id="info">아래 단추로 현재 위치를 켜거나 좌표를 넣으세요</p></header>
+<header id="top"><h1 id="zone" aria-live="polite">위치를 넣어 주세요</h1><p id="pos"></p><p id="info">아래 단추로 현재 위치를 켜거나 좌표를 넣으세요</p></header>
 <main id="map"><canvas id="c" aria-label="남해 앞바다 먼바다 구역 지도"></canvas>
 <div id="zoom"><button id="zi" aria-label="확대">+</button><button id="zo" aria-label="축소">−</button></div></main>
 <footer id="bar">
@@ -74,6 +76,7 @@ function draw(){
   g.strokeStyle='#5b1a8b';g.lineWidth=2;for(const q of D.yeo){const x=X(q[1]),y=Y(q[2]),e=s>600?5:2.5;if(x<-5||y<-5||x>W+5||y>H+5)continue;g.beginPath();g.moveTo(x-e,y-e);g.lineTo(x+e,y+e);g.moveTo(x-e,y+e);g.lineTo(x+e,y-e);g.stroke()}
   const rs=[[W-72,0,W,128]];
   if(pos)rs.push([X(pos.lo)-14,Y(pos.la)-14,X(pos.lo)+14,Y(pos.la)+14]);
+  if(pos){const x=X(pos.lo),y=Y(pos.la);if(x>0&&y>0&&x<W&&y<H)for(const[a,b]of[[0,40],[0,-40],[78,0],[-78,0]])if(text('북위 '+dms(pos.la)+'\n동경 '+dms(pos.lo),x+a,y+b,16,'#0b3fae',true,rs))break}
   if(s>420)for(const p of D.pts)if(p.i){const x=X(p.p[0]),y=Y(p.p[1]);if(x<0||y<0||x>W||y>H)continue;for(const[a,b]of[[62,0],[0,34],[58,28],[0,-34]])if(text(p.n+'\n'+dms(p.p[1])+'\n'+dms(p.p[0]),x+a,y+b,13,'#14202b',false,rs))break}
   const by={},n=16;for(let i=1;i<n;i++)for(let j=1;j<n;j++){const x=W*i/n,y=H*j/n,k=zoneAt((cx+(x-W/2)/s)/KX,-(cy+(y-H/2)/s));if(k)(by[k]??=[]).push([x,y])}
   for(const k in by){const a=by[k],mx=a.reduce((t,q)=>t+q[0],0)/a.length,my=a.reduce((t,q)=>t+q[1],0)/a.length;
@@ -93,7 +96,8 @@ function show(){
   let z=ld?'육지 위':k?NM[k]:'표시한 네 구역 밖';
   if(!ld&&acc&&dl<acc)z+=' (경계 근처)';
   $('zone').textContent=z;
-  $('info').textContent='북위 '+dms(la)+', 동경 '+dms(lo)+(acc?' · 오차 약 '+(acc<1000?Math.round(acc)+'m':(acc/1000).toFixed(1)+'km')+' · '+new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' 확인':' · 직접 넣은 좌표');
+  $('pos').textContent='북위 '+dms(la)+'  동경 '+dms(lo);
+  $('info').textContent=(acc?'내 위치 · 오차 약 '+(acc<1000?Math.round(acc)+'m':(acc/1000).toFixed(1)+'km')+' · '+new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' 확인':'직접 넣은 좌표');
   req()}
 const center=()=>{cx=pos.lo*KX;cy=-pos.la};
 function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;follow=false;$('gps').textContent='현재 위치 켜기';$('gps').classList.remove('on')}
