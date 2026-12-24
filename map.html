@@ -51,7 +51,7 @@ button.on{background:#c22f2f;border-color:#c22f2f;color:#fff}
 <div class="r"><button id="gps">현재 위치 켜기</button><button id="man" aria-expanded="false" aria-controls="f">좌표 직접 넣기</button></div>
 <form id="f"><label>북위 <input id="la" inputmode="text" autocomplete="off" placeholder="34 24 41"></label><label>동경 <input id="lo" inputmode="text" autocomplete="off" placeholder="127 29 30"></label><button>지도에 찍기</button></form>
 <p id="msg" role="alert"></p>
-<p>기상청 2025.6.13 규정 좌표 기준. 보라 선(중간먼바다)은 2026.12.24 기상청 앱 그림에서 읽은 값으로 오차 약 0.5km. 갈색 점은 섬(무인도 포함), 보라 X는 등표(암초 표지). 빗금은 해역 일부에만 특보. 항해·조업 판단에는 기상청 최신 구역도를 확인하세요.</p>
+<p>기상청 2025.6.13 규정 좌표 기준. 보라 선(중간먼바다)은 2026.12.24 기상청 앱 그림에서 읽은 값으로 오차 약 0.5km. 갈색 점은 섬(무인도 포함), 보라 X는 등표(암초 표지). 특보 색: 예비 보라, 주의보 노란 빗금, 경보 빨간 빗금. 해역 일부에만 내려지면 가는 빗금과 ‘일부’로 표시. 항해·조업 판단에는 기상청 최신 구역도를 확인하세요.</p>
 </footer>
 <script>
 {
@@ -123,7 +123,7 @@ const ALL=Object.values(SUB).flat(),GRP={'전해상':ALL,'남해전해상':ALL,'
 // 괄호 밖의 쉼표로만 나눔
 const cut=t=>{const o=[];let d=0,s='';for(const c of t){if(c==='(')d++;if(c===')')d=Math.max(0,d-1);if(c===','&&!d){o.push(s);s=''}else s+=c}o.push(s);return o.map(q=>q.trim()).filter(Boolean)};
 function subs(tok){
-  const t=tok.replace(/\s/g,''),m=t.match(/^([^(]+)(?:\((.*)\))?$/);if(!m)return[];
+  const t=tok.replace(/\s/g,'').replace(/전남광주(통합)?(특별시)?/g,'전남'),m=t.match(/^([^(]+)(?:\((.*)\))?$/);if(!m)return[];
   const base=GRP[m[1]]||(ALL.includes(m[1])?[m[1]]:null);if(!base)return[];
   if(!m[2])return base;
   const ex=/제외/.test(m[2]),ns=cut(m[2].replace(/제외/g,'')).flatMap(q=>GRP[q]||(ALL.includes(q)?[q]:[]));
@@ -143,8 +143,9 @@ const K='kmaKey',getK=()=>{try{return localStorage.getItem(K)||''}catch{return s
 const old=()=>wOK&&Date.now()-wOK>15*60e3,hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
 // 구역 하나의 상태: 가장 높은 단계, 일부인지
 const zst=z=>{if(!warn)return null;const a=SUB[z].map(n=>warn[n]).filter(Boolean);if(!a.length)return null;const top=a.reduce((p,q)=>q.l>p.l?q:p);return{...top,part:SUB[z].filter(n=>warn[n]?.l===top.l).length<SUB[z].length}};
-let pat={};const stripe=c=>{if(pat[c])return pat[c];const q=document.createElement('canvas');q.width=q.height=16;const h=q.getContext('2d');h.strokeStyle=c;h.lineWidth=6;for(const o of[-16,0,16]){h.beginPath();h.moveTo(o-2,18);h.lineTo(o+18,-2);h.stroke()}return pat[c]=g.createPattern(q,'repeat')};
-function paintWarn(){for(const z of['WN','W1','W2','EN','EI','EM']){const s=zst(z);if(!s)continue;const p=new Path2D;for(const rg of D.zones[z])for(const r of rg){r.forEach((q,i)=>i?p.lineTo(X(q[0]),Y(q[1])):p.moveTo(X(q[0]),Y(q[1])));p.closePath()}g.fillStyle=s.part?stripe(LV[s.l][1]):LV[s.l][1];g.fill(p,'evenodd')}}
+// 빗금: 해역 전체는 흰 바탕에 굵은 빗금, 일부는 원래 바다색 위에 가는 빗금
+let pat={};const stripe=(c,part)=>{const k=c+part;if(pat[k])return pat[k];const n=20,q=document.createElement('canvas');q.width=q.height=n;const h=q.getContext('2d');if(!part){h.fillStyle='#fff';h.fillRect(0,0,n,n)}h.strokeStyle=c;h.lineWidth=part?4:9;for(const o of[-n,0,n]){h.beginPath();h.moveTo(o-n,n*2);h.lineTo(o+n*2,-n);h.stroke()}return pat[k]=g.createPattern(q,'repeat')};
+function paintWarn(){for(const z of['WN','W1','W2','EN','EI','EM']){const s=zst(z);if(!s)continue;const p=new Path2D;for(const rg of D.zones[z])for(const r of rg){r.forEach((q,i)=>i?p.lineTo(X(q[0]),Y(q[1])):p.moveTo(X(q[0]),Y(q[1])));p.closePath()}g.fillStyle=s.l===1&&!s.part?LV[1][1]:stripe(LV[s.l][1],s.part);g.fill(p,'evenodd')}}
 function showWarn(){
   const b=$('warn');b.replaceChildren();const add=(t,l)=>{const e=document.createElement('p');if(l){const c=document.createElement('b');c.textContent=l[0];c.style.background=l[1];c.style.color=l[2];e.append(c)}e.append(t);b.append(e)};
   if(!getK()&&!wOK)add('풍랑특보: 아직 연결 안 됨. 눌러서 인증키를 넣으세요');
