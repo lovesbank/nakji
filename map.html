@@ -13,6 +13,13 @@ body{display:flex;flex-direction:column;background:#fff;color:#14202b;font:17px/
 #info{margin:4px 0 0;font-size:16px;font-variant-numeric:tabular-nums}
 #pos{margin:4px 0 0;font-size:clamp(19px,5.4vw,26px);font-weight:800;line-height:1.25;color:#ffe27a;font-variant-numeric:tabular-nums}
 #pos:empty{display:none}
+#warn{display:block;width:100%;min-height:44px;max-height:32vh;overflow:auto;text-align:left;border:0;border-bottom:2px solid #14304a;border-radius:0;background:#fff;color:#14202b;font-weight:600;font-size:15px;line-height:1.4;padding:7px 16px}
+#warn p{margin:2px 0}#warn b{display:inline-block;border-radius:5px;padding:1px 8px;margin-right:7px}
+#warn.new{outline:4px solid #e0202a;outline-offset:-4px}
+#mz{margin:5px 0 0;font-weight:800;font-size:18px}#mz:empty{display:none}#mz b{border-radius:5px;padding:2px 9px}
+dialog{border:0;border-radius:12px;padding:18px;width:min(92vw,440px);color:#14202b;background:#fff}dialog::backdrop{background:rgba(10,25,40,.6)}
+dialog h2{margin:0 0 6px;font-size:21px}dialog p{margin:6px 0;font-size:15px}dialog input{width:100%;border:2px solid #6c7a87;padding:6px 10px;margin:4px 0 10px;background:#fff;color:#14202b}
+#raw{white-space:pre-wrap;font:14px/1.45 inherit;font-family:inherit;max-height:30vh;overflow:auto;background:#eef3f7;padding:8px;border-radius:8px;margin:8px 0 0}#raw:empty{display:none}
 #map{flex:1;position:relative;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #zoom{position:absolute;right:12px;top:12px;display:grid;gap:8px}
@@ -32,14 +39,19 @@ button.on{background:#c22f2f;border-color:#c22f2f;color:#fff}
 #msg{color:#b01e1e!important;font-weight:700;font-size:15px!important}
 #msg:empty{display:none}
 </style></head><body>
-<header id="top"><h1 id="zone" aria-live="polite">위치를 넣어 주세요</h1><p id="pos"></p><p id="info">아래 단추로 현재 위치를 켜거나 좌표를 넣으세요</p></header>
+<header id="top"><h1 id="zone" aria-live="polite">위치를 넣어 주세요</h1><p id="pos"></p><p id="info">아래 단추로 현재 위치를 켜거나 좌표를 넣으세요</p><p id="mz"></p></header>
+<button id="warn" type="button" aria-live="polite"></button>
 <main id="map"><canvas id="c" aria-label="남해 앞바다 먼바다 구역 지도"></canvas>
 <div id="zoom"><button id="zi" aria-label="확대">+</button><button id="zo" aria-label="축소">−</button></div></main>
+<dialog id="dlg"><h2>풍랑특보 받기</h2><p id="kst"></p>
+<form id="kf"><label>공공데이터포털 인증키<input id="key" type="password" autocomplete="off" placeholder="붙여넣기"></label><div class="r"><button>저장하고 받기</button><button id="kc" type="button">닫기</button></div></form>
+<p>data.go.kr에서 ‘기상청_기상특보 조회서비스’를 활용신청하면 받는 키입니다. 이 휴대폰에만 저장됩니다.</p>
+<pre id="raw"></pre><p><button id="kd" type="button">인증키 지우기</button></p></dialog>
 <footer id="bar">
 <div class="r"><button id="gps">현재 위치 켜기</button><button id="man" aria-expanded="false" aria-controls="f">좌표 직접 넣기</button></div>
 <form id="f"><label>북위 <input id="la" inputmode="text" autocomplete="off" placeholder="34 24 41"></label><label>동경 <input id="lo" inputmode="text" autocomplete="off" placeholder="127 29 30"></label><button>지도에 찍기</button></form>
 <p id="msg" role="alert"></p>
-<p>기상청 2025.6.13 규정 좌표 기준. 새로 생긴 중간먼바다 선은 없음. 갈색 점은 섬(무인도 포함), 보라 X는 등표(암초 표지). 항해·조업 판단에는 기상청 최신 구역도를 확인하세요.</p>
+<p>기상청 2025.6.13 규정 좌표 기준. 새로 생긴 중간먼바다 선은 없음. 갈색 점은 섬(무인도 포함), 보라 X는 등표(암초 표지). 빗금은 해역 일부에만 특보. 항해·조업 판단에는 기상청 최신 구역도를 확인하세요.</p>
 </footer>
 <script>
 {
@@ -70,9 +82,10 @@ function draw(){
   const d=devicePixelRatio||1;g.setTransform(d,0,0,d,0,0);g.fillStyle='#eaf1f6';g.fillRect(0,0,W,H);
   const T=()=>g.setTransform(d*s,0,0,d*s,d*(W/2-cx*s),d*(H/2-cy*s));
   T();for(const k in zoneP){g.fillStyle=COL[k];g.fill(zoneP[k],'evenodd')}
+  g.setTransform(d,0,0,d,0,0);paintWarn();T();
   g.fillStyle='#e6e2d8';g.fill(landP,'evenodd');g.strokeStyle='#8a877c';g.lineWidth=.8/s;g.stroke(landP);
   g.setTransform(d,0,0,d,0,0);
-  for(const l of D.lines){g.beginPath();l.p.forEach((q,i)=>i?g.lineTo(X(q[0]),Y(q[1])):g.moveTo(X(q[0]),Y(q[1])));g.strokeStyle=l.c;g.lineWidth=l.w;g.setLineDash(l.d||[]);g.stroke()}g.setLineDash([]);
+  for(const l of D.lines){g.beginPath();l.p.forEach((q,i)=>i?g.lineTo(X(q[0]),Y(q[1])):g.moveTo(X(q[0]),Y(q[1])));g.setLineDash(l.d||[]);if(warn&&!l.d){g.strokeStyle='#fff';g.lineWidth=l.w+3;g.stroke()}g.strokeStyle=l.c;g.lineWidth=l.w;g.stroke()}g.setLineDash([]);
   g.fillStyle='#7a4a1e';const dr=s>2500?3:2;for(const l of [D.oth.map(q=>['',...q]),D.isl])for(const q of l){const x=X(q[1]),y=Y(q[2]);if(x>-5&&y>-5&&x<W+5&&y<H+5){g.beginPath();g.arc(x,y,dr,0,7);g.fill()}}
   g.strokeStyle='#5b1a8b';g.lineWidth=2;for(const q of D.yeo){const x=X(q[1]),y=Y(q[2]),e=s>600?5:2.5;if(x<-5||y<-5||x>W+5||y>H+5)continue;g.beginPath();g.moveTo(x-e,y-e);g.lineTo(x+e,y+e);g.moveTo(x-e,y+e);g.lineTo(x+e,y-e);g.stroke()}
   const rs=[[W-72,0,W,128]];
@@ -82,7 +95,7 @@ function draw(){
   const by={},n=16;for(let i=1;i<n;i++)for(let j=1;j<n;j++){const x=W*i/n,y=H*j/n,k=zoneAt((cx+(x-W/2)/s)/KX,-(cy+(y-H/2)/s));if(k)(by[k]??=[]).push([x,y])}
   for(const k in by){const a=by[k],mx=a.reduce((t,q)=>t+q[0],0)/a.length,my=a.reduce((t,q)=>t+q[1],0)/a.length;
     a.sort((p,q)=>Math.hypot(p[0]-mx,p[1]-my)-Math.hypot(q[0]-mx,q[1]-my));
-    for(const q of a.slice(0,60))if(text(NM[k].replace(' ','\n'),q[0],q[1],W<500?18:22,'#14202b',true,rs))break}
+    for(const q of a.slice(0,60))if(text(NM[k].replace(' ','\n')+(zst(k)?'\n'+(zst(k).part?'일부 ':'')+zst(k).k:''),q[0],q[1],W<500?18:22,'#14202b',true,rs))break}
   for(const p of [...D.pts].sort((a,b)=>(b.i||0)-(a.i||0))){const x=X(p.p[0]),y=Y(p.p[1]);if(x<-50||y<-50||x>W+50||y>H+50)continue;
     g.beginPath();if(p.i){g.moveTo(x,y-9);g.lineTo(x+8,y+6);g.lineTo(x-8,y+6);g.closePath()}else g.arc(x,y,5,0,7);g.fillStyle=p.i?'#7a4a1e':'#fff';g.fill();g.strokeStyle=p.i?'#fff':'#14202b';g.lineWidth=2;g.stroke();
     if(s>420&&!p.i){const t=p.n+'\n'+dms(p.p[1])+'\n'+dms(p.p[0]);for(const[a,b]of[[0,34],[0,-34],[62,22],[-62,22],[62,-22],[-62,-22]])if(text(t,x+a,y+b,13,'#14202b',false,rs))break}}
@@ -100,9 +113,79 @@ function show(){
   let z=ld?'육지 위':k?NM[k]:'표시한 네 구역 밖';
   if(!ld&&acc&&dl<acc)z+=' (경계 근처)';
   $('zone').textContent=z;
+  const mz=$('mz'),st=!ld&&k?zst(k):null;mz.replaceChildren();
+  if(st){const c=document.createElement('b');c.textContent=(st.part?'이 해역 일부 ':'이 해역 ')+st.k+(st.w?' ('+st.w+')':'')+(wErr||old()?' · 최신 아님':'');c.style.background=LV[st.l][1];c.style.color=LV[st.l][2];mz.append(c)}
   $('pos').textContent='북위 '+dms(la)+'  동경 '+dms(lo);
   $('info').textContent=(acc?'내 위치 · 오차 약 '+(acc<1000?Math.round(acc)+'m':(acc/1000).toFixed(1)+'km')+' · '+new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' 확인':'직접 넣은 좌표');
   req()}
+// ===== 풍랑특보: 기상청_기상특보 조회서비스 getPwnStatus (t6=발효 중, t7=예비특보) =====
+const LV={3:['경보','#e0202a','#fff'],2:['주의보','#ffd400','#14202b'],1:['예비특보','#a58be0','#14202b']};
+const SUB={WN:['전남서부남해앞바다','전남동부남해앞바다'],WF:['남해서부서쪽먼바다','남해서부동쪽먼바다'],EN:['경남서부남해앞바다','경남중부남해앞바다','거제시동부앞바다','부산앞바다'],EF:['남해동부안쪽먼바다','남해동부중간먼바다'],EO:['남해동부바깥먼바다']};
+const ALL=Object.values(SUB).flat(),GRP={'전해상':ALL,'남해전해상':ALL,'남해앞바다':[...SUB.WN,...SUB.EN],'남해먼바다':[...SUB.WF,...SUB.EF,...SUB.EO],'남해서부전해상':[...SUB.WN,...SUB.WF],'남해동부전해상':[...SUB.EN,...SUB.EF,...SUB.EO],'남해서부앞바다':SUB.WN,'남해동부앞바다':SUB.EN,'남해서부먼바다':SUB.WF,'남해동부먼바다':[...SUB.EF,...SUB.EO]};
+// 괄호 밖의 쉼표로만 나눔
+const cut=t=>{const o=[];let d=0,s='';for(const c of t){if(c==='(')d++;if(c===')')d=Math.max(0,d-1);if(c===','&&!d){o.push(s);s=''}else s+=c}o.push(s);return o.map(q=>q.trim()).filter(Boolean)};
+function subs(tok){
+  const t=tok.replace(/\s/g,''),m=t.match(/^([^(]+)(?:\((.*)\))?$/);if(!m)return[];
+  const base=GRP[m[1]]||(ALL.includes(m[1])?[m[1]]:null);if(!base)return[];
+  if(!m[2])return base;
+  const ex=/제외/.test(m[2]),ns=cut(m[2].replace(/제외/g,'')).flatMap(q=>GRP[q]||(ALL.includes(q)?[q]:[]));
+  if(!ns.length)return base; // 괄호 안을 모르면 넓게 잡음(빠뜨리지 않기 위해)
+  return ex?base.filter(b=>!ns.includes(b)):ns}
+let wUnk=[];const unk=k=>/^(남해|전남.*남해|경남|거제|부산앞)/.test(k.replace(/\s/g,''))&&!subs(k).length&&wUnk.push(k);
+function parseWarn(t6,t7){
+  wUnk=[];
+  const r={},put=(n,l,k,w)=>{if(!r[n]||r[n].l<l)r[n]={l,k,w}};
+  const items=t=>String(t).replace(/\r/g,'').split(/(?:^|\n)\s*[oㅇ○]\s*/).map(q=>q.replace(/\s+/g,' ').trim()).filter(Boolean);
+  for(const q of items(t6)){const m=q.match(/^(풍랑|태풍)\s*(주의보|경보)\s*[:：]\s*(.+)$/);if(m)for(const k of cut(m[3])){unk(k);for(const n of subs(k))put(n,m[2]==='경보'?3:2,m[1]+m[2],'')}else if(/풍랑|태풍/.test(q)&&/남해/.test(q))wUnk.push(q)}
+  for(const b of String(t7||'').replace(/\r/g,'').split(/(?=\(\d+\)\s*\S+\s*예비특보)/)){const h=b.match(/^\(\d+\)\s*(풍랑|태풍)\s*예비특보/);if(!h)continue;
+    for(const q of items(b.slice(h[0].length))){const i=q.search(/[:：]/);if(i<0)continue;for(const k of cut(q.slice(i+1))){unk(k);for(const n of subs(k))put(n,1,h[1]+' 예비특보',q.slice(0,i).trim())}}}
+  return r}
+let warn=null,wOK=0,wErr='',wRaw='',wSig=null,wTm='';
+const K='kmaKey',getK=()=>{try{return localStorage.getItem(K)||''}catch{return sesK}};let sesK='';
+const old=()=>wOK&&Date.now()-wOK>15*60e3,hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+// 구역 하나의 상태: 가장 높은 단계, 일부인지
+const zst=z=>{if(!warn)return null;const a=SUB[z].map(n=>warn[n]).filter(Boolean);if(!a.length)return null;const top=a.reduce((p,q)=>q.l>p.l?q:p);return{...top,part:SUB[z].filter(n=>warn[n]?.l===top.l).length<SUB[z].length}};
+let pat={};const stripe=c=>{if(pat[c])return pat[c];const q=document.createElement('canvas');q.width=q.height=16;const h=q.getContext('2d');h.strokeStyle=c;h.lineWidth=6;for(const o of[-16,0,16]){h.beginPath();h.moveTo(o-2,18);h.lineTo(o+18,-2);h.stroke()}return pat[c]=g.createPattern(q,'repeat')};
+function paintWarn(){for(const z of['WN','WF','EN','EF']){const s=zst(z);if(!s)continue;const p=new Path2D;for(const rg of D.zones[z])for(const r of rg){r.forEach((q,i)=>i?p.lineTo(X(q[0]),Y(q[1])):p.moveTo(X(q[0]),Y(q[1])));p.closePath()}g.fillStyle=s.part?stripe(LV[s.l][1]):LV[s.l][1];g.fill(p,'evenodd')}}
+function showWarn(){
+  const b=$('warn');b.replaceChildren();const add=(t,l)=>{const e=document.createElement('p');if(l){const c=document.createElement('b');c.textContent=l[0];c.style.background=l[1];c.style.color=l[2];e.append(c)}e.append(t);b.append(e)};
+  if(!getK()&&!wOK)add('풍랑특보: 아직 연결 안 됨. 눌러서 인증키를 넣으세요');
+  else{
+    if(wErr)add('특보를 받지 못했습니다. '+wErr+(wOK?' 아래는 '+hm(wOK)+'에 받은 내용입니다.':''));
+    else if(old())add('오래된 정보입니다. '+hm(wOK)+'에 받은 내용입니다.');
+    if(warn){const gr={};for(const n of ALL)if(warn[n]){const w=warn[n],k=w.l+'|'+w.k+'|'+w.w;(gr[k]??=[]).push(n)}
+      const ks=Object.keys(gr).sort((a,c)=>c[0]-a[0]);
+      for(const k of ks){const[l,nm,w]=k.split('|');add((w?w+' ':'')+gr[k].join(', '),[nm,LV[l][1],LV[l][2]])}
+      if(wUnk.length)add('앱이 읽지 못한 구역이 있습니다: '+wUnk.join(', ')+'. 눌러서 기상청 원문을 확인하세요');
+      else if(!ks.length)add('남해 풍랑특보·예비특보 없음');
+      if(!wErr)add('기상청 '+wTm+' 발표 · '+hm(wOK)+' 확인')}
+    else if(!wErr)add('풍랑특보를 받는 중입니다')}
+  $('raw').textContent=wRaw;if(pos)show();req()}
+async function pull(){
+  const k=getK();if(!k)return showWarn();
+  try{
+    const c=new AbortController,tm=setTimeout(()=>c.abort(),15000);let tx,rs;
+    try{rs=await fetch('https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus?serviceKey='+(k.includes('%')?k:encodeURIComponent(k))+'&pageNo=1&numOfRows=10&dataType=JSON',{signal:c.signal,cache:'no-store'});tx=await rs.text()}finally{clearTimeout(tm)}
+    if(rs.status===401||rs.status===403||/SERVICE_KEY|SERVICE KEY|NOT_REGISTERED|ACCESS_DENIED|Unauthorized|Forbidden/i.test(tx))throw'인증키가 아직 승인 전이거나 잘못되었습니다.';
+    if(/LIMITED_NUMBER/i.test(tx))throw'오늘 조회 횟수를 넘었습니다.';
+    let j;try{j=JSON.parse(tx)}catch{throw'기상청 응답을 읽을 수 없습니다.'}
+    const it=j.response?.body?.items?.item,a=Array.isArray(it)?it:it?[it]:[];
+    if(j.response?.header?.resultCode!=='00'||!a.length)throw'기상청 응답에 자료가 없습니다.';
+    const v=a.sort((p,q)=>String(q.tmFc).localeCompare(String(p.tmFc))||(+q.tmSeq||0)-(+p.tmSeq||0))[0];
+    if(!String(v.t6??'').trim())throw'기상청 응답 형식이 다릅니다.';
+    const n=parseWarn(v.t6,v.t7),sg=JSON.stringify(n);
+    warn=n;wOK=Date.now();wErr='';wTm=String(v.tmFc).replace(/^\d{4}(\d\d)(\d\d)(\d\d)(\d\d).*$/,(_,m,d,h,i)=>+m+'월 '+ +d+'일 '+h+':'+i);
+    wRaw='[발효 중]\n'+String(v.t6).trim()+'\n\n[예비특보]\n'+String(v.t7??'').trim();
+    if(wSig!==null&&wSig!==sg){$('warn').classList.add('new');try{navigator.vibrate?.([400,200,400])}catch{}}
+    wSig=sg;
+  }catch(e){wErr=typeof e==='string'?e:navigator.onLine===false?'인터넷이 끊겼습니다.':'기상청 서버에 연결하지 못했습니다.'}
+  showWarn()}
+$('warn').onclick=()=>{$('warn').classList.remove('new');$('key').value='';$('kst').textContent=getK()?'인증키가 이 휴대폰에 저장되어 있습니다.':'인증키가 없습니다.';$('dlg').showModal()};
+$('kf').onsubmit=e=>{e.preventDefault();const v=$('key').value.trim();if(v){sesK=v;try{localStorage.setItem(K,v)}catch{}}$('key').value='';$('dlg').close();pull()};
+$('kd').onclick=()=>{sesK='';try{localStorage.removeItem(K)}catch{}warn=null;wOK=0;wErr='';wRaw='';wSig=null;$('dlg').close();showWarn()};
+$('kc').onclick=()=>$('dlg').close();
+setInterval(()=>{if(!document.hidden)pull()},60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});addEventListener('online',pull);
+// ===== 풍랑특보 끝 =====
 const center=()=>{cx=pos.lo*KX;cy=-pos.la};
 function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;follow=false;$('gps').textContent='현재 위치 켜기';$('gps').classList.remove('on')}
 $('gps').onclick=()=>{
@@ -129,6 +212,6 @@ cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const q=[e.offsetX,
   else{const b=[...P].find(([i])=>i!==e.pointerId)[1],m0=[(o[0]+b[0])/2,(o[1]+b[1])/2],m1=[(q[0]+b[0])/2,(q[1]+b[1])/2];cx-=(m1[0]-m0[0])/s;cy-=(m1[1]-m0[1])/s;free();zoomAt(Math.hypot(q[0]-b[0],q[1]-b[1])/(Math.hypot(o[0]-b[0],o[1]-b[1])||1),...m1)}
   P.set(e.pointerId,q);req()};
 cv.onpointerup=cv.onpointercancel=e=>P.delete(e.pointerId);
-let init=false;const ro=new ResizeObserver(()=>{W=$('map').clientWidth;H=$('map').clientHeight;const d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;if(!init&&W){init=true;s=Math.min(W/.62,H/.5)}draw()});ro.observe($('map'));
+let init=false;const ro=new ResizeObserver(()=>{W=$('map').clientWidth;H=$('map').clientHeight;const d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;if(!init&&W){init=true;s=Math.min(W/.62,H/.5)}draw()});ro.observe($('map'));showWarn();pull();
 }
 </script></body></html>
