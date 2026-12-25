@@ -13,10 +13,12 @@ body{display:flex;flex-direction:column;background:#fff;color:#14202b;font:17px/
 #info{margin:4px 0 0;font-size:16px;font-variant-numeric:tabular-nums}
 #pos{margin:4px 0 0;font-size:clamp(19px,5.4vw,26px);font-weight:800;line-height:1.25;color:#ffe27a;font-variant-numeric:tabular-nums}
 #pos:empty{display:none}
-#warn{display:block;width:100%;min-height:44px;max-height:32vh;overflow:auto;text-align:left;border:0;border-bottom:2px solid #14304a;border-radius:0;background:#fff;color:#14202b;font-weight:600;font-size:15px;line-height:1.4;padding:7px 16px}
+#warn{display:block;width:100%;min-height:44px;max-height:19vh;overflow:auto;text-align:left;border:0;border-bottom:2px solid #14304a;border-radius:0;background:#fff;color:#14202b;font-weight:600;font-size:15px;line-height:1.4;padding:7px 16px}
 #warn p{margin:2px 0}#warn b{display:inline-block;border-radius:5px;padding:1px 8px;margin-right:7px}
+#mz .ez{display:block;font-size:.8em}
+#warn .en{display:block;font-size:.93em;color:#0b4a8f;font-weight:800}
 #warn.new{outline:4px solid #e0202a;outline-offset:-4px}
-#mz{margin:5px 0 0;font-weight:800;font-size:18px}#mz:empty{display:none}#mz b{border-radius:5px;padding:2px 9px}
+#mz{margin:5px 0 0;font-weight:800;font-size:18px}#mz:empty{display:none}#mz b{display:inline-block;line-height:1.35;border-radius:5px;padding:2px 9px}
 dialog{border:0;border-radius:12px;padding:18px;width:min(92vw,440px);color:#14202b;background:#fff}dialog::backdrop{background:rgba(10,25,40,.6)}
 dialog h2{margin:0 0 6px;font-size:21px}dialog p{margin:6px 0;font-size:15px}dialog input{width:100%;border:2px solid #6c7a87;padding:6px 10px;margin:4px 0 10px;background:#fff;color:#14202b}
 #raw{white-space:pre-wrap;font:14px/1.45 inherit;font-family:inherit;max-height:30vh;overflow:auto;background:#eef3f7;padding:8px;border-radius:8px;margin:8px 0 0}#raw:empty{display:none}
@@ -112,7 +114,7 @@ function show(){
   if(!ld&&acc&&dl<acc)z+=' (경계 근처)';
   $('zone').textContent=z;
   const mz=$('mz'),st=!ld&&k?zst(k):null;mz.replaceChildren();
-  if(st){const c=document.createElement('b');c.textContent=(st.part?'이 해역 일부 ':'이 해역 ')+st.k+(st.w?' ('+st.w+')':'')+(wErr||old()?' · 최신 아님':'');c.style.background=LV[st.l][1];c.style.color=LV[st.l][2];mz.append(c)}
+  if(st){const c=document.createElement('b');c.textContent=(st.part?'이 해역 일부 ':'이 해역 ')+st.k+(st.w?' ('+st.w+')':'')+(wErr||old()?' · 최신 아님':'');const ez=endZ(k);if(ez){const e=document.createElement('span');e.className='ez';e.textContent=ez;c.append(e)}c.style.background=LV[st.l][1];c.style.color=LV[st.l][2];mz.append(c)}
   $('pos').textContent='북위 '+dms(la)+'  동경 '+dms(lo);
   $('info').textContent=(acc?'내 위치 · 오차 약 '+(acc<1000?Math.round(acc)+'m':(acc/1000).toFixed(1)+'km')+' · '+new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' 확인':'직접 넣은 좌표');
   req()}
@@ -138,6 +140,28 @@ function parseWarn(t6,t7){
   for(const b of String(t7||'').replace(/\r/g,'').split(/(?=\(\d+\)\s*\S+\s*예비특보)/)){const h=b.match(/^\(\d+\)\s*(풍랑|태풍)\s*예비특보/);if(!h)continue;
     for(const q of items(b.slice(h[0].length))){const i=q.search(/[:：]/);if(i<0)continue;for(const k of cut(q.slice(i+1))){unk(k);for(const n of subs(k))put(n,1,h[1]+' 예비특보',q.slice(0,i).trim())}}}
   return r}
+// ----- 해제예고: 통보문 getWthrWrnMsg (t2=구역, t3=발효시각, t4=내용의 '해제 예고')를 (번호)로 짝지음 -----
+let ends={},endKey='',endAt=0,endErr=false,eRaw='';
+const blocks=s=>{const o={};let w=[],rng=false;for(const p of String(s??'').replace(/\r/g,'').split(/(?=\(\d+\))/)){const m=p.match(/^\((\d+)\)([\s\S]*)$/);if(!m){if(p.trim())o[0]=p.trim();continue}
+  const n=+m[1],b=m[2].trim();if(rng&&w.length)for(let i=w[w.length-1]+1;i<n;i++)w.push(i);w.push(n);rng=/^[~∼-]$/.test(b);if(!b||/^[,·~∼-]$/.test(b))continue;for(const i of w)o[i]=(o[i]?o[i]+'\n':'')+b;w=[];rng=false}return o};
+// '27일 밤(21시~24시)' → 월을 붙이고 끝 시각 계산
+const endOf=(s,fc)=>{const m=s.match(/^(?:(\d+)월\s*)?(\d+)일\s*(.*)$/);if(!m)return{s,to:0};let y=+fc.slice(0,4),mo=+(m[1]||fc.slice(4,6));const d=+m[2];if(!m[1]&&d<+fc.slice(6,8)){mo++;if(mo>12){mo=1;y++}}else if(m[1]&&mo<+fc.slice(4,6))y++;const h=m[3].match(/[~∼-]\s*(\d+)시/);return{s:mo+'월 '+d+'일 '+m[3].replace(/\s*([~∼])\s*/,'~'),to:kst(y,mo,d,h?+h[1]:24,0)}};
+const kst=(y,mo,d,h,mi)=>Date.UTC(y,mo-1,d,h-9,mi),kd=v=>{const q=new Date(v+9*36e5);return(q.getUTCMonth()+1)+'월 '+q.getUTCDate()+'일 '+q.getUTCHours()+'시'+(q.getUTCMinutes()?' '+q.getUTCMinutes()+'분':'')};
+function parseEnds(list){
+  const R={};for(const v of[...list].sort((a,b)=>String(a.tmFc).localeCompare(String(b.tmFc))||(+a.tmSeq||0)-(+b.tmSeq||0))){
+    const A=blocks(v.t2),B=blocks(v.t3),C=blocks(v.t4),one=Object.keys(A).length===1;
+    for(const i in A){const m=A[i].replace(/\s+/g,' ').match(/^[oㅇ○]?\s*(풍랑|태풍)\s*(주의보|경보)\s*([^:：]*)[:：]\s*(.+)$/);if(!m)continue;
+      const k=m[1]+m[2],act=m[3],tm=String(B[i]??(one?B[0]??'':'')).match(/(\d{4})년\s*(\d+)월\s*(\d+)일\s*(\d+)시(?:\s*(\d+)분)?/),at=tm?kst(+tm[1],+tm[2],+tm[3],+tm[4],+(tm[5]||0)):0;
+      const e=[...new Set([...String(C[i]??(one?C[0]??'':'')).matchAll(/해제\s*예고\s*[:：]\s*([^\n]+)/g)].map(q=>q[1].replace(/\s+/g,' ').trim()))].map(q=>endOf(q,String(v.tmFc)));
+      for(const g of cut(m[4]))for(const n of subs(g)){const o=(R[n]??={});if(/해제/.test(act))o[k]={...o[k],rel:at||1};else o[k]={st:at,end:e.length?e:/발표|변경/.test(act)?null:o[k]?.end}}}}
+  return R}
+// 구역 이름 하나의 해제 문구
+function endTxt(n){const w=warn?.[n];if(!w||w.l<2)return'';const o=ends[n]?.[w.k];
+  if(o?.rel>1)return'해제 '+kd(o.rel)+' (발표됨)';
+  const pre=o?.st>Date.now()?kd(o.st)+'부터 발효 · ':'';
+  if(o?.end)return pre+'해제 예고 '+o.end.map(q=>q.s+(q.to&&q.to<Date.now()?' (예고 시각 지남)':'')).join(' / ');
+  return pre+(endErr?'해제 예고를 받지 못함':endKey?'해제 예고 확인 안 됨':'해제 예고 받는 중')}
+const endZ=z=>{if(!warn)return'';const a=SUB[z].filter(n=>warn[n]),top=Math.max(0,...a.map(n=>warn[n].l)),u=[...new Set(a.filter(n=>warn[n].l===top).map(endTxt))];return u.length>1?'해제 예고는 구역별로 다름':u[0]||''};
 let warn=null,wOK=0,wErr='',wRaw='',wSig=null,wTm='';
 const K='kmaKey',getK=()=>{try{return localStorage.getItem(K)||''}catch{return sesK}};let sesK='';
 const old=()=>wOK&&Date.now()-wOK>15*60e3,hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -152,36 +176,46 @@ function showWarn(){
   else{
     if(wErr)add('특보를 받지 못했습니다. '+wErr+(wOK?' 아래는 '+hm(wOK)+'에 받은 내용입니다.':''));
     else if(old())add('오래된 정보입니다. '+hm(wOK)+'에 받은 내용입니다.');
-    if(warn){const gr={};for(const n of ALL)if(warn[n]){const w=warn[n],k=w.l+'|'+w.k+'|'+w.w;(gr[k]??=[]).push(n)}
+    if(warn){const gr={};for(const n of ALL)if(warn[n]){const w=warn[n],k=w.l+'|'+w.k+'|'+w.w+'|'+endTxt(n);(gr[k]??=[]).push(n)}
       const ks=Object.keys(gr).sort((a,c)=>c[0]-a[0]);
-      for(const k of ks){const[l,nm,w]=k.split('|');add((w?w+' ':'')+gr[k].join(', '),[nm,LV[l][1],LV[l][2]])}
+      for(const k of ks){const[l,nm,w,en]=k.split('|');add((w?w+' ':'')+gr[k].join(', '),[nm,LV[l][1],LV[l][2]]);if(en){const e=document.createElement('span');e.className='en';e.textContent=en;b.lastChild.append(e)}}
       if(wUnk.length)add('앱이 읽지 못한 구역이 있습니다: '+wUnk.join(', ')+'. 눌러서 기상청 원문을 확인하세요');
       else if(!ks.length)add('남해 풍랑특보·예비특보 없음');
       if(!wErr)add('기상청 '+wTm+' 발표 · '+hm(wOK)+' 확인')}
     else if(!wErr)add('풍랑특보를 받는 중입니다')}
-  $('raw').textContent=wRaw;if(pos)show();req()}
+  $('raw').textContent=wRaw&&wRaw+eRaw;if(pos)show();req()}
+async function api(op,q){
+  const k=getK(),c=new AbortController,tm=setTimeout(()=>c.abort(),20000);let tx,rs;
+  try{rs=await fetch('https://apis.data.go.kr/1360000/WthrWrnInfoService/'+op+'?serviceKey='+(k.includes('%')?k:encodeURIComponent(k))+'&dataType=JSON&'+q,{signal:c.signal,cache:'no-store'});tx=await rs.text()}finally{clearTimeout(tm)}
+  if(rs.status===401||rs.status===403||/SERVICE_KEY|SERVICE KEY|NOT_REGISTERED|ACCESS_DENIED|Unauthorized|Forbidden/i.test(tx))throw'인증키가 아직 승인 전이거나 잘못되었습니다.';
+  if(/LIMITED_NUMBER/i.test(tx))throw'오늘 조회 횟수를 넘었습니다.';
+  let j;try{j=JSON.parse(tx)}catch{throw'기상청 응답을 읽을 수 없습니다.'}
+  const it=j.response?.body?.items?.item,a=Array.isArray(it)?it:it?[it]:[];
+  if(j.response?.header?.resultCode!=='00'||!a.length)throw'기상청 응답에 자료가 없습니다.';
+  return{a,n:+j.response.body.totalCount||a.length}}
 async function pull(){
-  const k=getK();if(!k)return showWarn();
+  if(!getK())return showWarn();
+  let id='';
   try{
-    const c=new AbortController,tm=setTimeout(()=>c.abort(),15000);let tx,rs;
-    try{rs=await fetch('https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus?serviceKey='+(k.includes('%')?k:encodeURIComponent(k))+'&pageNo=1&numOfRows=10&dataType=JSON',{signal:c.signal,cache:'no-store'});tx=await rs.text()}finally{clearTimeout(tm)}
-    if(rs.status===401||rs.status===403||/SERVICE_KEY|SERVICE KEY|NOT_REGISTERED|ACCESS_DENIED|Unauthorized|Forbidden/i.test(tx))throw'인증키가 아직 승인 전이거나 잘못되었습니다.';
-    if(/LIMITED_NUMBER/i.test(tx))throw'오늘 조회 횟수를 넘었습니다.';
-    let j;try{j=JSON.parse(tx)}catch{throw'기상청 응답을 읽을 수 없습니다.'}
-    const it=j.response?.body?.items?.item,a=Array.isArray(it)?it:it?[it]:[];
-    if(j.response?.header?.resultCode!=='00'||!a.length)throw'기상청 응답에 자료가 없습니다.';
+    const{a}=await api('getPwnStatus','pageNo=1&numOfRows=10');
     const v=a.sort((p,q)=>String(q.tmFc).localeCompare(String(p.tmFc))||(+q.tmSeq||0)-(+p.tmSeq||0))[0];
     if(!String(v.t6??'').trim())throw'기상청 응답 형식이 다릅니다.';
-    const n=parseWarn(v.t6,v.t7),sg=JSON.stringify(n);
+    const n=parseWarn(v.t6,v.t7),sg=JSON.stringify(n);id=v.tmFc+'-'+v.tmSeq;
     warn=n;wOK=Date.now();wErr='';wTm=String(v.tmFc).replace(/^\d{4}(\d\d)(\d\d)(\d\d)(\d\d).*$/,(_,m,d,h,i)=>+m+'월 '+ +d+'일 '+h+':'+i);
     wRaw='[발효 중]\n'+String(v.t6).trim()+'\n\n[예비특보]\n'+String(v.t7??'').trim();
     if(wSig!==null&&wSig!==sg){$('warn').classList.add('new');try{navigator.vibrate?.([400,200,400])}catch{}}
     wSig=sg;
   }catch(e){wErr=typeof e==='string'?e:navigator.onLine===false?'인터넷이 끊겼습니다.':'기상청 서버에 연결하지 못했습니다.'}
-  showWarn()}
+  showWarn();
+  // 남해에 발효 중인 특보가 있을 때만, 발표가 바뀌었거나 10분이 지나면 통보문을 다시 받음
+  if(id&&Object.values(warn).some(w=>w.l>1)&&(id!==endKey||endErr||Date.now()-endAt>6e5)){
+    const ymd=v=>new Date(v+9*36e5).toISOString().slice(0,10).replace(/-/g,''),q='&numOfRows=100&stnId=108&fromTmFc='+ymd(Date.now()-5*864e5)+'&toTmFc='+ymd(Date.now());
+    try{const f=await api('getWthrWrnMsg','pageNo=1'+q),l=[...f.a];for(let p=2;p<=8&&l.length<f.n;p++)l.push(...(await api('getWthrWrnMsg','pageNo='+p+q)).a);
+      ends=parseEnds(l);endKey=id;eRaw=l.filter(v=>/남해/.test(v.t2)&&/풍랑|태풍/.test(v.t2)).sort((a,b)=>String(b.tmFc).localeCompare(String(a.tmFc))).slice(0,8).map(v=>'\n\n[통보문 '+v.tmFc+']\n'+[v.t2,v.t3,v.t4].map(x=>String(x??'').trim()).join('\n')).join('');endAt=Date.now();endErr=false}catch{endErr=true}
+    showWarn()}}
 $('warn').onclick=()=>{$('warn').classList.remove('new');$('key').value='';$('kst').textContent=getK()?'인증키가 이 휴대폰에 저장되어 있습니다.':'인증키가 없습니다.';$('dlg').showModal()};
 $('kf').onsubmit=e=>{e.preventDefault();const v=$('key').value.trim();if(v){sesK=v;try{localStorage.setItem(K,v)}catch{}}$('key').value='';$('dlg').close();pull()};
-$('kd').onclick=()=>{sesK='';try{localStorage.removeItem(K)}catch{}warn=null;wOK=0;wErr='';wRaw='';wSig=null;$('dlg').close();showWarn()};
+$('kd').onclick=()=>{sesK='';try{localStorage.removeItem(K)}catch{}warn=null;wOK=0;wErr='';wRaw='';wSig=null;ends={};endKey='';endErr=false;eRaw='';$('dlg').close();showWarn()};
 $('kc').onclick=()=>$('dlg').close();
 setInterval(()=>{if(!document.hidden)pull()},60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});addEventListener('online',pull);
 // ===== 풍랑특보 끝 =====
